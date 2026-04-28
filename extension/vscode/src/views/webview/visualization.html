@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Code Visualization</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: var(--vscode-editor-background);
+            color: var(--vscode-editor-foreground);
+            padding: 16px;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            height: calc(100vh - 32px);
+        }
+
+        .panel {
+            background: var(--vscode-panel-background);
+            border: 1px solid var(--vscode-panel-border);
+            border-radius: 8px;
+            padding: 16px;
+            overflow-y: auto;
+        }
+
+        .panel.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .toolbar button {
+            padding: 8px 16px;
+            background: var(--vscode-button-background);
+            color: var(--vscode-button-foreground);
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: background 0.2s;
+        }
+
+        .toolbar button:hover {
+            background: var(--vscode-button-hoverBackground);
+        }
+
+        .toolbar button.active {
+            background: var(--vscode-button-secondaryBackground);
+        }
+
+        .code-block {
+            background: var(--vscode-textCodeBlock-background);
+            border-radius: 4px;
+            padding: 12px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            overflow-x: auto;
+            white-space: pre-wrap;
+        }
+
+        .error-item {
+            padding: 12px;
+            margin-bottom: 8px;
+            border-radius: 4px;
+            border-left: 4px solid;
+        }
+
+        .error-item.error {
+            background: rgba(255, 0, 0, 0.1);
+            border-color: #f44336;
+        }
+
+        .error-item.warning {
+            background: rgba(255, 152, 0, 0.1);
+            border-color: #ff9800;
+        }
+
+        .error-item.info {
+            background: rgba(33, 150, 243, 0.1);
+            border-color: #2196f3;
+        }
+
+        .success-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            background: rgba(76, 175, 80, 0.2);
+            color: #4caf50;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+
+        .fix-suggestion {
+            margin-top: 8px;
+            padding: 8px;
+            background: rgba(33, 150, 243, 0.1);
+            border-radius: 4px;
+            font-style: italic;
+        }
+
+        .summary-box {
+            background: var(--vscode-textBlockQuote-background);
+            border: 1px solid var(--vscode-textBlockQuote-border);
+            border-radius: 4px;
+            padding: 12px;
+            margin-bottom: 16px;
+        }
+
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 200px;
+            font-size: 16px;
+            color: var(--vscode-descriptionForeground);
+        }
+
+        .spinner {
+            border: 3px solid var(--vscode-panel-border);
+            border-top: 3px solid var(--vscode-button-background);
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+            margin-right: 12px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <button class="active" onclick="switchTab('overview')">📊 Overview</button>
+        <button onclick="switchTab('flowchart')">🔄 Flowchart</button>
+        <button onclick="switchTab('errors')">🔍 Errors</button>
+        <button onclick="switchTab('explanation')">📝 Explanation</button>
+        <button onclick="switchTab('suggestions')">💡 Suggestions</button>
+    </div>
+
+    <div class="container">
+        <div class="panel">
+            <h3>Code</h3>
+            <div id="code-container" class="code-block">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    Loading code...
+                </div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div id="overview-tab" class="tab-content active">
+                <h3>Overview</h3>
+                <div id="overview-content">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        Analyzing...
+                    </div>
+                </div>
+            </div>
+
+            <div id="flowchart-tab" class="tab-content">
+                <h3>Execution Flow</h3>
+                <div id="flowchart-content"></div>
+            </div>
+
+            <div id="errors-tab" class="tab-content">
+                <h3>Errors & Warnings</h3>
+                <div id="errors-content"></div>
+            </div>
+
+            <div id="explanation-tab" class="tab-content">
+                <h3>Line by Line Explanation</h3>
+                <div id="explanation-content"></div>
+            </div>
+
+            <div id="suggestions-tab" class="tab-content">
+                <h3>Suggestions</h3>
+                <div id="suggestions-content"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const vscode = acquireVsCodeApi();
+        let currentData = null;
+
+        // Listen for messages from extension
+        window.addEventListener('message', event => {
+            const message = event.data;
+            
+            switch (message.command) {
+                case 'updateVisualization':
+                    currentData = message.data;
+                    renderAll(currentData);
+                    break;
+                case 'updateCode':
+                    renderCode(message.code);
+                    break;
+            }
+        });
+
+        function switchTab(tabName) {
+            // Update buttons
+            document.querySelectorAll('.toolbar button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+
+            // Show corresponding tab
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.getElementById(`${tabName}-tab`).classList.add('active');
+        }
+
+        function renderAll(data) {
+            renderCode(data.analysis || {});
+            renderOverview(data);
+            renderFlowchart(data);
+            renderErrors(data);
+            renderExplanation(data);
+            renderSuggestions(data);
+        }
+
+        function renderCode(analysis) {
+            const container = document.getElementById('code-container');
+            // Render code from analysis or use placeholder
+            container.innerHTML = '<pre>Code visualization will appear here</pre>';
+        }
+
+        function renderOverview(data) {
+            const container = document.getElementById('overview-content');
+            
+            let html = '<div class="summary-box">';
+            
+            if (data.explanation?.summary) {
+                html += `<h4>Summary</h4><p>${data.explanation.summary}</p>`;
+            }
+            
+            if (data.metadata) {
+                html += '<h4>Code Stats</h4>';
+                html += `<p>Language: ${data.metadata.language || 'Unknown'}</p>`;
+                html += `<p>Lines: ${data.metadata.lines || 0}</p>`;
+                html += `<p>Complexity: ${data.analysis?.metrics?.complexity || 'N/A'}</p>`;
+            }
+            
+            html += '</div>';
+            container.innerHTML = html;
+        }
+
+        function renderFlowchart(data) {
+            const container = document.getElementById('flowchart-content');
+            
+            if (data.visualizations?.flowchart?.data) {
+                container.innerHTML = `<img src="${data.visualizations.flowchart.data}" 
+                                           alt="Flowchart" 
+                                           style="max-width: 100%; height: auto;">`;
+            } else if (data.visualizations?.flowchart?.error) {
+                container.innerHTML = `<p class="error">Flowchart generation failed</p>`;
+            } else {
+                container.innerHTML = '<p>No flowchart available</p>';
+            }
+        }
+
+        function renderErrors(data) {
+            const container = document.getElementById('errors-content');
+            
+            if (!data.errors || data.errors.length === 0) {
+                container.innerHTML = '<p class="success-badge">✅ No errors found</p>';
+                return;
+            }
+
+            let html = '';
+            data.errors.forEach(error => {
+                if (error.is_correct) return;
+                
+                const severityClass = error.severity === 'error' ? 'error' : 
+                                     error.severity === 'warning' ? 'warning' : 'info';
+                
+                html += `<div class="error-item ${severityClass}">`;
+                html += `<strong>Line ${error.line}</strong>: ${error.message}`;
+                
+                if (error.fix_suggestion) {
+                    html += `<div class="fix-suggestion">💡 ${error.fix_suggestion}</div>`;
+                }
+                
+                if (error.code_snippet) {
+                    html += `<pre>${error.code_snippet}</pre>`;
+                }
+                
+                html += '</div>';
+            });
+            
+            container.innerHTML = html;
+        }
+
+        function renderExplanation(data) {
+            const container = document.getElementById('explanation-content');
+            
+            if (!data.explanation?.line_by_line) {
+                container.innerHTML = '<p>No explanation available</p>';
+                return;
+            }
+
+            let html = '';
+            data.explanation.line_by_line.forEach(line => {
+                html += `<div style="margin-bottom: 12px; padding: 8px; border-bottom: 1px solid var(--vscode-panel-border);">`;
+                html += `<strong>Line ${line.line_number}:</strong> `;
+                html += `<code>${escapeHtml(line.code || '')}</code>`;
+                html += `<p style="margin-top: 4px;">${line.explanation || ''}</p>`;
+                html += '</div>';
+            });
+            
+            container.innerHTML = html;
+        }
+
+        function renderSuggestions(data) {
+            const container = document.getElementById('suggestions-content');
+            
+            if (!data.suggestions || data.suggestions.length === 0) {
+                container.innerHTML = '<p>No suggestions available</p>';
+                return;
+            }
+
+            let html = '';
+            data.suggestions.forEach(suggestion => {
+                html += `<div class="error-item warning">`;
+                html += `<strong>${suggestion.type || 'Improvement'}</strong>`;
+                html += `<p>${suggestion.suggestion || ''}</p>`;
+                
+                if (suggestion.code_change) {
+                    html += `<pre><code>${suggestion.code_change}</code></pre>`;
+                }
+                
+                html += '</div>';
+            });
+            
+            container.innerHTML = html;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

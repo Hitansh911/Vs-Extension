@@ -1,0 +1,114 @@
+{
+  "name": "ai-code-explainer",
+  "displayName": "AI Code Explainer",
+  "description": "AI-powered code explanation and visualization",
+  "version": "1.0.0",
+  "publisher": "your-publisher-name",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Education",
+    "Programming Languages",
+    "Visualization",
+    "Other"
+  ],
+  "activationEvents": [
+    "onLanguage:python",
+    "onLanguage:javascript",
+    "onLanguage:typescript",
+    "onLanguage:java",
+    "onLanguage:cpp",
+    "onCommand:ai-explainer.analyze",
+    "onCommand:ai-explainer.explain",
+    "onCommand:ai-explainer.detectErrors",
+    "onCommand:ai-explainer.suggest",
+    "onCommand:ai-explainer.showVisualization"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "ai-explainer.analyze",
+        "title": "AI: Analyze Code"
+      },
+      {
+        "command": "ai-explainer.explain",
+        "title": "AI: Explain Code"
+      },
+      {
+        "command": "ai-explainer.detectErrors",
+        "title": "AI: Detect Errors"
+      },
+      {
+        "command": "ai-explainer.suggest",
+        "title": "AI: Suggest Improvements"
+      },
+      {
+        "command": "ai-explainer.addComments",
+        "title": "AI: Add Comments"
+      },
+      {
+        "command": "ai-explainer.showVisualization",
+        "title": "AI: Show Visualization"
+      }
+    ],
+    "configuration": {
+      "title": "AI Code Explainer",
+      "properties": {
+        "aiExplainer.apiUrl": {
+          "type": "string",
+          "default": "http://localhost:8000",
+          "description": "URL of the AI Code Explainer API"
+        },
+        "aiExplainer.autoDetectErrors": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically detect errors on save"
+        }
+      }
+    },
+    "keybindings": [
+      {
+        "command": "ai-explainer.analyze",
+        "key": "ctrl+shift+a",
+        "mac": "cmd+shift+a",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "ai-explainer.explain",
+        "key": "ctrl+shift+e",
+        "mac": "cmd+shift+e",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "ai-explainer.detectErrors",
+        "key": "ctrl+shift+d",
+        "mac": "cmd+shift+d",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "ai-explainer.showVisualization",
+        "key": "ctrl+shift+v",
+        "mac": "cmd+shift+v",
+        "when": "editorTextFocus"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile",
+    "test": "node ./out/test/runTest.js"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.80.0",
+    "@vscode/test-electron": "^2.3.0",
+    "typescript": "^5.0.0"
+  },
+  "dependencies": {
+    "axios": "^1.15.2"
+  }
+}
